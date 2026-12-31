@@ -52,7 +52,6 @@ def test_an_inner_destination_changed_at_depth_one_is_not_encodable() -> None:
     assert _code(aprs.build_packet, "N0CALL", held) is RefusalCode.NOT_ENCODABLE
 
 
-
 def test_a_decoded_packet_is_not_decoded_again_when_written(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
