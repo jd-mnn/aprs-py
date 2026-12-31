@@ -60,6 +60,60 @@ def test_an_inner_destination_changed_at_depth_one_is_not_encodable() -> None:
         ("N0CALL>APRS:=4903.50N/07201.75W>hi", {"comment": "ho"}),
     ],
 )
+
+
+def test_a_decoded_packet_is_not_decoded_again_when_written(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A leniently decoded packet is remembered agreed, until a held field is replaced."""
+    from pdn_aprs import _readback
+
+    packet = aprs.decode_tnc2("N0CALL>APRS:!4903.50N/07201.75W>hi")
+    calls: list[int] = []
+    real = _readback.held_mismatch
+
+    def counting(*args: Any, **kwargs: Any) -> Any:
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(_readback, "held_mismatch", counting)
+    assert packet.header == "N0CALL>APRS"
+    assert packet.to_tnc2() == b"N0CALL>APRS:!4903.50N/07201.75W>hi"
+    assert packet.to_ax25()
+    assert packet.to_kiss()
+    moved = dataclasses.replace(packet, path=(aprs.PathEntry("WIDE1-1"),))
+    assert moved.to_tnc2() == b"N0CALL>APRS,WIDE1-1:!4903.50N/07201.75W>hi"
+    assert calls == []
+    changed_data = dataclasses.replace(
+        packet, data=dataclasses.replace(packet.data, latitude=10.0)
+    )
+    assert _code(changed_data.to_tnc2) is RefusalCode.NOT_ENCODABLE
+    changed_info = dataclasses.replace(packet, info=b">ho")
+    assert _code(changed_info.to_tnc2) is RefusalCode.NOT_ENCODABLE
+    retargeted = dataclasses.replace(packet, destination="APZ001")
+    assert retargeted.to_tnc2() == b"N0CALL>APZ001:!4903.50N/07201.75W>hi"
+    assert len(calls) == 3
+
+
+def test_a_strictly_decoded_packet_is_still_checked_when_written(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a lenient decode is remembered agreed; a strict one is checked on write."""
+    from pdn_aprs import _readback
+
+    packet = aprs.decode_tnc2("N0CALL>APRS:>hi", aprs.ParseOptions.strict())
+    calls: list[int] = []
+    real = _readback.held_mismatch
+
+    def counting(*args: Any, **kwargs: Any) -> Any:
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(_readback, "held_mismatch", counting)
+    assert packet.to_tnc2() == b"N0CALL>APRS:>hi"
+    assert calls == [1]
+
+
 @pytest.mark.parametrize("writer", ["to_tnc2", "to_ax25", "to_kiss"])
 def test_data_changed_in_place_no_longer_matches_the_field_and_every_writer_refuses(
     line: str, change: dict[str, Any], writer: str
