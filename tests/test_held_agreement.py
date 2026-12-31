@@ -52,15 +52,6 @@ def test_an_inner_destination_changed_at_depth_one_is_not_encodable() -> None:
     assert _code(aprs.build_packet, "N0CALL", held) is RefusalCode.NOT_ENCODABLE
 
 
-@pytest.mark.parametrize(
-    ("line", "change"),
-    [
-        ("N0CALL>APRS:!4903.50N/07201.75W>hi", {"latitude": 10.0}),
-        ("N0CALL>APRS:>hi", {"text": "ho"}),
-        ("N0CALL>APRS:=4903.50N/07201.75W>hi", {"comment": "ho"}),
-    ],
-)
-
 
 def test_a_decoded_packet_is_not_decoded_again_when_written(
     monkeypatch: pytest.MonkeyPatch,
@@ -114,6 +105,14 @@ def test_a_strictly_decoded_packet_is_still_checked_when_written(
     assert calls == [1]
 
 
+@pytest.mark.parametrize(
+    ("line", "change"),
+    [
+        ("N0CALL>APRS:!4903.50N/07201.75W>hi", {"latitude": 10.0}),
+        ("N0CALL>APRS:>hi", {"text": "ho"}),
+        ("N0CALL>APRS:=4903.50N/07201.75W>hi", {"comment": "ho"}),
+    ],
+)
 @pytest.mark.parametrize("writer", ["to_tnc2", "to_ax25", "to_kiss"])
 def test_data_changed_in_place_no_longer_matches_the_field_and_every_writer_refuses(
     line: str, change: dict[str, Any], writer: str
